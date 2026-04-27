@@ -1,0 +1,108 @@
+import java.time.Duration
+
+plugins {
+    id 'java'
+}
+
+group = 'org.example'
+version = '1.0-SNAPSHOT'
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation 'org.testng:testng:7.9.0'
+    implementation 'org.seleniumhq.selenium:selenium-java:4.30.0'
+    implementation 'org.eclipse.jetty:jetty-server:11.0.20'
+    implementation 'org.apache.commons:commons-lang3:3.18.0'
+    implementation 'io.github.bonigarcia:webdrivermanager:5.9.2'
+}
+
+tasks.withType(Test).configureEach {
+    testLogging {
+        showStandardStreams = true
+        events "passed", "skipped", "failed"
+    }
+}
+
+test {
+    useTestNG()
+    systemProperty 'file.encoding', 'UTF-8'
+    timeout = Duration.ofMinutes(1)
+}
+
+tasks.register('testHeadless', Test) {
+    useTestNG()
+    systemProperty "headless", "true"
+}
+
+tasks.register('testSingleBrowser', Test) {
+    useTestNG()
+    systemProperty "browser", project.findProperty("browser") ?: "CHROME"
+}
+
+tasks.register('testAllBrowsers', Test) {
+    useTestNG {
+        suites 'src/test/resources/testng.xml'
+    }
+}
+
+tasks.register('run', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'App'
+
+    doFirst {
+        try {
+            if (System.getProperty('os.name').toLowerCase().contains('windows')) {
+                "cmd /c for /f \"tokens=5\" %a in ('netstat -ano ^| findstr :8080') do taskkill /F /PID %a".execute()
+            } else {
+                "fuser -k 8080/tcp".execute()
+            }
+            Thread.sleep(1000)
+        } catch (Exception e) {}
+    }
+}
+
+
+tasks.register('runTests') {
+    dependsOn testClasses
+
+    doLast {
+        def serverProcess = new ProcessBuilder('java', '-cp', sourceSets.main.runtimeClasspath.asPath, 'App').start()
+        def isServerReady = false
+
+        for (int i = 0; i < 30; i++) {
+            Thread.sleep(1000)
+            try {
+                new URL("http://localhost:8080/qa-test.html").openConnection().connect()
+                isServerReady = true
+                break
+            } catch (Exception e) {}
+        }
+
+        if (!isServerReady) {
+            serverProcess.destroy()
+            return
+        }
+
+        def isWindows = System.getProperty('os.name').toLowerCase().contains('windows')
+        def gradleCmd = isWindows ? 'gradlew.bat' : './gradlew'
+
+        def testProcess = new ProcessBuilder(gradleCmd, 'cleanTest', 'test', '--no-daemon').inheritIO().start()
+        testProcess.waitFor()
+
+        serverProcess.destroy()
+
+        if (testProcess.exitValue() == 0) {
+            println "\nALL TESTS PASSED!"
+        } else {
+            println "\nTESTS FAILED!"
+        }
+    }
+}

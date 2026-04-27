@@ -1,0 +1,36 @@
+<!DOCTYPE suite SYSTEM "http://testng.org/testng-1.0.dtd">
+<suite name="AllBrowsers" parallel="tests" thread-count="4">
+
+    <!-- Chrome -->
+    <test name="Chrome Tests">
+        <parameter name="browser" value="CHROME"/>
+        <packages>
+            <package name=".*"/>
+        </packages>
+    </test>
+
+    <!-- Firefox -->
+    <test name="Firefox Tests">
+        <parameter name="browser" value="FIREFOX"/>
+        <packages>
+            <package name=".*"/>
+        </packages>
+    </test>
+
+    <!-- Edge -->
+    <test name="Edge Tests">
+        <parameter name="browser" value="EDGE"/>
+        <packages>
+            <package name=".*"/>
+        </packages>
+    </test>
+
+    <!-- Safari -->
+    <test name="Safari Tests">
+        <parameter name="browser" value="SAFARI"/>
+        <packages>
+            <package name=".*"/>
+        </packages>
+    </test>
+
+</suite>
